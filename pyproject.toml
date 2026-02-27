@@ -31,3 +31,6 @@ build-backend = "hatchling.build"
 dev = [
     "ruff>=0.15.2",
 ]
+
+[tool.uv]
+extra-index-url = ["https://github.com/mujocolab/mjlab/tree/main"]
