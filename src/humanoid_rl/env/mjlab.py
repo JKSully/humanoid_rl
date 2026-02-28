@@ -6,10 +6,11 @@ import warnings
 
 import gymnasium as gym
 import mjlab  # Not lazy loading
+import numpy as np
 import torch
 from packaging import version
 from tensordict import TensorDict, TensorDictBase
-from torchrl.data import TensorSpec
+from torchrl.data import Bounded, Composite, TensorSpec, Unbounded
 from torchrl.envs.batched_envs import ParallelEnv
 from torchrl.envs.common import _EnvPostInit, _EnvWrapper
 
@@ -103,3 +104,45 @@ class MjlabWrapper(_EnvWrapper):
         state_dict = _observation_to_tensordict(state, self.device, batch_size=())
         state_spec = _extract_spec(state_dict).expand(self.batch_size)
         return state_spec
+
+    def _make_specs(self, env: mjlab.envs.ManagerBasedRlEnv) -> None:
+        self.action_spec = Bounded(
+            low=np.array(env.action_space.low),
+            high=np.array(env.action_space.high),
+            shape=torch.Size((*self.batch_size, *env.action_space.shape)),
+            device=self.device,
+        )
+        self.reward_spec = Unbounded(
+            shape=torch.Size((*self.batch_size, 1)),
+            device=self.device,
+        )
+        self.observation_spec = Composite(
+            observation=Unbounded(
+                shape=torch.Size((*self.batch_size, *env.observation_space.shape)),
+                device=self.device,
+            ),
+            shape=self.batch_size,
+        )
+        state_spec = self._make_state_spec(env)
+        self.state_spec["state"] = state_spec
+        self.observation_spec["state"] = state_spec.clone()
+
+    def _make_state_example(self):
+        state = self.env.reset()
+        state_dict = _observation_to_tensordict(state, self.device, batch_size=())
+        state_spec = self._make_state_spec(self.env)
+        state_example = state_spec.expand(self.batch_size)
+        return state_example
+
+    def _init_env(self) -> int | None:
+        self._key = None
+
+    def _set_seed(self, seed: int | None) -> None:
+        if seed is None:
+            raise Exception("?")
+        self._key = torch.Generator(device=self.device).manual_seed(seed)
+
+    def _reset(
+        self, tensordict: TensorDictBase | None = None, **kwargs
+    ) -> TensorDictBase:
+        pass
