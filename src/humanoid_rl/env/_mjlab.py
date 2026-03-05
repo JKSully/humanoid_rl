@@ -3,10 +3,11 @@ from __future__ import annotations
 import torch
 from mjlab.envs import ManagerBasedRlEnv
 from mjlab.envs.types import VecEnvStepReturn
-from torchrl.envs.libs.gym import GymWrapper
+from mjlab.tasks.registry import list_tasks, load_env_cfg
+from torchrl.envs.libs.gym import GymLikeEnv
 
 
-class MjlabWrapper(GymWrapper):
+class MjlabWrapper(GymLikeEnv):
     """A wrapper for IsaacLab environments.
 
     Args:
@@ -59,3 +60,40 @@ class MjlabWrapper(GymWrapper):
             done.clone(),
             info,
         )
+
+    def _build_env(self, **kwargs):
+        pass
+
+    def _check_kwargs(self, kwargs: dict):
+        pass
+
+    def _init_env(self) -> int | None:
+        pass
+
+    def _make_specs(self, env: ManagerBasedRlEnv):
+        pass
+
+    def _reset_output_transform(self, step_outputs_tuple: VecEnvStepReturn):  # type: ignore[override]
+        pass
+
+    def _set_seed(self, seed: int | None):
+        pass
+
+
+class MjlabGymEnv(MjlabWrapper):
+    @classmethod
+    def available_envs():
+        return list_tasks()
+
+    def __init__(
+        self,
+        task: str,
+        *,
+        num_envs: int,
+        device: str,
+        **kwargs,
+    ):
+        cfg = load_env_cfg(task, play=True)
+        env = ManagerBasedRlEnv(cfg=cfg, device=device)
+        self.task = task
+        super().__init__(env=env, **kwargs)

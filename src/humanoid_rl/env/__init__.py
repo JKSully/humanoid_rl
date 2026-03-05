@@ -1,1 +1,1 @@
-from ._mjlab import MjlabWrapper
+from ._mjlab import MjlabGymEnv, MjlabWrapper
