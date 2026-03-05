@@ -1,12 +1,28 @@
 from __future__ import annotations
 
 import torch
-from mjlab.envs.manager_based_rl_env import ManagerBasedRlEnv
+from mjlab.envs import ManagerBasedRlEnv
 from mjlab.envs.types import VecEnvStepReturn
 from torchrl.envs.libs.gym import GymWrapper
 
 
 class MjlabWrapper(GymWrapper):
+    """A wrapper for IsaacLab environments.
+
+    Args:
+        env (scripts_mjlab.envs.ManagerBasedRLEnv or equivalent): the environment instance to wrap.
+        categorical_action_encoding (bool, optional): if ``True``, categorical
+            specs will be converted to the TorchRL equivalent (:class:`torchrl.data.Categorical`),
+            otherwise a one-hot encoding will be used (:class:`torchrl.data.OneHot`).
+            Defaults to ``False``.
+        allow_done_after_reset (bool, optional): if ``True``, it is tolerated
+            for envs to be ``done`` just after :meth:`reset` is called.
+            Defaults to ``False``.
+
+    For other arguments, see the :class:`torchrl.envs.GymWrapper` documentation.
+
+    """
+
     def __init__(
         self,
         env: ManagerBasedRlEnv,
