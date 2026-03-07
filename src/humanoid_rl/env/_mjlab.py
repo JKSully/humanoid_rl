@@ -43,7 +43,6 @@ class MjlabWrapper(GymLikeEnv):
         if env is not None:
             kwargs["env"] = env
         super().__init__(
-            env,
             device=device,
             categorical_action_encoding=categorical_action_encoding,
             allow_done_after_reset=allow_done_after_reset,
