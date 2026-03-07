@@ -13,11 +13,11 @@ def _mjlab_space_to_torchrl_spec_transform(
             k: _mjlab_space_to_torchrl_spec_transform(item, dtype=dtype, device=device)
             for k, item in spec.spaces.items()
         }
-        return Composite(*spec)
+        return Composite(spec)
     elif isinstance(spec, Box):
         return Bounded(
-            low=Tensor(spec.low),
-            high=Tensor(spec.high),
+            low=spec.low,
+            high=spec.high,
             shape=Size(spec.shape),
             dtype=dtype,
             device=device,
