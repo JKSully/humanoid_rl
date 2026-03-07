@@ -4,7 +4,11 @@ import torch
 from mjlab.envs import ManagerBasedRlEnv
 from mjlab.envs.types import VecEnvStepReturn
 from mjlab.tasks.registry import list_tasks, load_env_cfg
+from torch import Size, Tensor
+from torchrl.data.tensor_specs import Bounded, Categorical, Composite, Unbounded
 from torchrl.envs.libs.gym import GymLikeEnv
+
+from ._utils import _mjlab_space_to_torchrl_spec_transform
 
 
 class MjlabWrapper(GymLikeEnv):
@@ -36,6 +40,8 @@ class MjlabWrapper(GymLikeEnv):
     ):
         if device is None:
             device = torch.device("cuda:0")
+        if env is not None:
+            kwargs["env"] = env
         super().__init__(
             env,
             device=device,
@@ -44,9 +50,6 @@ class MjlabWrapper(GymLikeEnv):
             convert_actions_to_numpy=convert_actions_to_numpy,
             **kwargs,
         )
-
-    def seed(self, seed: int | None):
-        self._set_seed(seed)
 
     def _output_transform(self, step_outputs_tuple: VecEnvStepReturn):
         observations, reward, terminated, truncated, info = step_outputs_tuple
@@ -61,27 +64,65 @@ class MjlabWrapper(GymLikeEnv):
             info,
         )
 
-    def _build_env(self, **kwargs):
-        pass
+    def _build_env(self, **kwargs) -> ManagerBasedRlEnv:
+        env = kwargs.pop("env")
+        # Handle pixel-only observations
+        # Handle rendering transforms
+        return env
 
     def _check_kwargs(self, kwargs: dict):
-        pass
+        if "env" not in kwargs:
+            raise TypeError("Could not find environment key 'env' in kwargs.")
+        env = kwargs["env"]
+        if not isinstance(env, ManagerBasedRlEnv):
+            raise TypeError(
+                "Expected environment to be an instance of ManagerBasedRlEnv, got: {}".format(
+                    type(env)
+                )
+            )
 
     def _init_env(self) -> int | None:
         pass
 
     def _make_specs(self, env: ManagerBasedRlEnv):
-        pass
+        self.observation_spec = _mjlab_space_to_torchrl_spec_transform(
+            env.observation_space, device=self.device
+        )
 
-    def _reset_output_transform(self, step_outputs_tuple: VecEnvStepReturn):  # type: ignore[override]
-        pass
+        self.action_spec = _mjlab_space_to_torchrl_spec_transform(
+            env.action_space, device=self.device
+        )
+
+        done_spec = Unbounded(
+            shape=Size((*self.batch_size, 1)), dtype=torch.bool, device=self.device
+        )
+
+        self.done_spec = Composite(
+            done=done_spec.clone(),
+            truncated=done_spec.clone(),
+            terminated=done_spec.clone(),
+            shape=Size([*self.batch_size]),
+            device=self.device,
+        )
+
+        self.reward_spec = Unbounded(
+            shape=Size((*self.batch_size, 1)), dtype=torch.float32, device=self.device
+        )
+
+    def _reset_output_transform(self, step_outputs_tuple: VecEnvStepReturn) -> tuple:  # type: ignore[override]
+        observations, reward, terminated, truncated, done, info = (
+            self._output_transform(step_outputs_tuple)
+        )
+        return observations, info
 
     def _set_seed(self, seed: int | None):
-        pass
+        rng = torch.manual_seed(seed)
+        # Warp rng?
+        self.rng = rng
 
 
 class MjlabGymEnv(MjlabWrapper):
-    @classmethod
+    @staticmethod
     def available_envs():
         return list_tasks()
 
