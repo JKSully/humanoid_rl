@@ -11,7 +11,7 @@ def _mjlab_space_to_torchrl_spec_transform(
     if isinstance(spec, Dict):
         spec = {
             k: _mjlab_space_to_torchrl_spec_transform(item, dtype=dtype, device=device)
-            for k, item in spec.items()
+            for k, item in spec.spaces.items()
         }
         return Composite(*spec)
     elif isinstance(spec, Box):
