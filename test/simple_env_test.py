@@ -1,9 +1,7 @@
-import torch
 import tyro
-from mjlab.envs import ManagerBasedRlEnv, ManagerBasedRlEnvCfg
-from mjlab.tasks.registry import list_tasks, load_env_cfg, load_runner_cls
+from mjlab.tasks.registry import list_tasks
 
-from humanoid_rl.env import MjlabGymEnv, MjlabWrapper
+from humanoid_rl.env import MjlabGymEnv
 
 
 def create_env(task_id: str, device: str) -> MjlabGymEnv:
