@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import torch
 from mjlab.envs import ManagerBasedRlEnv
-from mjlab.envs.types import VecEnvStepReturn
+from mjlab.envs.types import VecEnvObs, VecEnvStepReturn
 from mjlab.tasks.registry import list_tasks, load_env_cfg
 from torch import Size, Tensor
 from torchrl.data.tensor_specs import Bounded, Categorical, Composite, Unbounded
@@ -50,7 +50,8 @@ class MjlabWrapper(GymLikeEnv):
             **kwargs,
         )
 
-    def _output_transform(self, step_outputs_tuple: VecEnvStepReturn):
+    def _output_transform(self, step_outputs_tuple: VecEnvStepReturn):  # type: ignore[override]
+        # print("_output_transform: {}".format(step_outputs_tuple))
         observations, reward, terminated, truncated, info = step_outputs_tuple
         done = terminated | truncated
         reward = reward.unsqueeze(-1)
@@ -64,7 +65,7 @@ class MjlabWrapper(GymLikeEnv):
         )
 
     def _build_env(self, **kwargs) -> ManagerBasedRlEnv:
-        env = kwargs.pop("env")
+        env: ManagerBasedRlEnv = kwargs.pop("env")
         # Handle pixel-only observations
         # Handle rendering transforms
         return env
@@ -81,7 +82,7 @@ class MjlabWrapper(GymLikeEnv):
             )
 
     def _init_env(self) -> int | None:
-        pass
+        return self.seed
 
     def _make_specs(self, env: ManagerBasedRlEnv):
         self.observation_spec = _mjlab_space_to_torchrl_spec_transform(
@@ -108,10 +109,8 @@ class MjlabWrapper(GymLikeEnv):
             shape=Size((*self.batch_size, 1)), dtype=torch.float32, device=self.device
         )
 
-    def _reset_output_transform(self, step_outputs_tuple: VecEnvStepReturn) -> tuple:  # type: ignore[override]
-        observations, reward, terminated, truncated, done, info = (
-            self._output_transform(step_outputs_tuple)
-        )
+    def _reset_output_transform(self, step_outputs_tuple: VecEnvObs) -> tuple:  # type: ignore[override]
+        observations, info = step_outputs_tuple
         return observations, info
 
     def _set_seed(self, seed: int | None):
@@ -121,8 +120,8 @@ class MjlabWrapper(GymLikeEnv):
 
 
 class MjlabGymEnv(MjlabWrapper):
-    @staticmethod
-    def available_envs():
+    @classmethod
+    def available_envs(cls) -> list[str]:
         return list_tasks()
 
     def __init__(

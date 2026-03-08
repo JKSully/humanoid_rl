@@ -6,7 +6,7 @@ from mjlab.tasks.registry import list_tasks, load_env_cfg, load_runner_cls
 from humanoid_rl.env import MjlabGymEnv, MjlabWrapper
 
 
-def create_env(task_id: str, device: str):
+def create_env(task_id: str, device: str) -> MjlabGymEnv:
     env = MjlabGymEnv(task_id, num_envs=1, device=device)
     return env
 
@@ -24,6 +24,9 @@ def main():
 
     env = create_env(chosen_task, device="cuda:0")
     assert env is not None
+
+    td = env.reset()
+    print(td.keys())
 
 
 if __name__ == "__main__":
