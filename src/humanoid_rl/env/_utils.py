@@ -1,36 +1,28 @@
 import torch
-from mjlab.envs.types import VecEnvObs
-from tensordict import TensorDictBase
-from torchrl.data import Composite, TensorSpec, Unbounded
+from mjlab.utils.spaces import Box, Dict, Space
+from torch import Size, Tensor
+from torchrl.data.tensor_specs import Bounded, Composite, TensorSpec, Unbounded
+from torchrl.data.utils import DEVICE_TYPING
 
 
-def _observation_to_tensordict(
-    obj: tuple[VecEnvObs, dict], device: torch.device, batch_size
-) -> TensorDictBase:
-    obs, info = obj
-    return TensorDictBase(
-        {"observation": obs, "info": info}, batch_size=batch_size, device=device
-    )
-
-
-def _extract_spec(
-    data: torch.Tensor | TensorDictBase, key: str | None = None
+def _mjlab_space_to_torchrl_spec_transform(
+    spec, dtype: torch.dtype | None = None, device: DEVICE_TYPING | None = None
 ) -> TensorSpec:
-    if isinstance(data, torch.Tensor):
-        shape = data.shape
-        if key in ("reward", "done"):
-            shape = torch.Size((*shape, 1))
-        if data.dtype in (torch.float, torch.double, torch.half):
-            return Unbounded(shape=shape, dtype=data.dtype, device=data.device)
-        else:
-            return Unbounded(shape=shape, dtype=data.dtype, device=data.device)
-    elif isinstance(data, TensorDictBase):
-        return Composite(
-            {
-                key: _extract_spec(value, key=key)
-                for key, value in data.items()
-                if isinstance(value, (torch.Tensor, TensorDictBase))
-            }
+    if isinstance(spec, Dict):
+        spec = {
+            k: _mjlab_space_to_torchrl_spec_transform(item, dtype=dtype, device=device)
+            for k, item in spec.spaces.items()
+        }
+        return Composite(spec)
+    elif isinstance(spec, Box):
+        return Bounded(
+            low=spec.low,
+            high=spec.high,
+            shape=Size(spec.shape),
+            dtype=dtype,
+            device=device,
         )
+    elif isinstance(spec, Space):
+        return Unbounded(shape=Size(spec.shape), dtype=dtype, device=device)
     else:
-        raise ValueError(f"Unsupported data type: {type(data)}")
+        raise TypeError(f"Unsupported spec type: {type(spec)}")
