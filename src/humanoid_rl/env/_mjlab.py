@@ -4,8 +4,8 @@ import torch
 from mjlab.envs import ManagerBasedRlEnv
 from mjlab.envs.types import VecEnvObs, VecEnvStepReturn
 from mjlab.tasks.registry import list_tasks, load_env_cfg
-from torch import Size, Tensor
-from torchrl.data.tensor_specs import Bounded, Categorical, Composite, Unbounded
+from torch import Size
+from torchrl.data.tensor_specs import Composite, Unbounded
 from torchrl.envs.libs.gym import GymLikeEnv
 
 from ._utils import _mjlab_space_to_torchrl_spec_transform
@@ -118,6 +118,11 @@ class MjlabWrapper(GymLikeEnv):
         # Warp rng?
         self.rng = rng
 
+    def __repr__(self) -> str:
+        return (
+            f"{self.__class__.__name__}(env={self._env}, batch_size={self.batch_size})"
+        )
+
 
 class MjlabGymEnv(MjlabWrapper):
     @classmethod
@@ -136,3 +141,6 @@ class MjlabGymEnv(MjlabWrapper):
         env = ManagerBasedRlEnv(cfg=cfg, device=device)
         self.task = task
         super().__init__(env=env, **kwargs)
+
+    def __repr__(self) -> str:
+        return f"{self.__class__.__name__}(env={self.env_name}, task={self.task_name}, batch_size={self.batch_size})"
