@@ -7,6 +7,7 @@ from mjlab.tasks.registry import list_tasks, load_env_cfg
 from torch import Size
 from torchrl.data.tensor_specs import Composite, Unbounded
 from torchrl.envs.libs.gym import GymLikeEnv
+from torchrl.envs.utils import _classproperty
 
 from ._utils import _mjlab_space_to_torchrl_spec_transform
 
@@ -67,6 +68,7 @@ class MjlabWrapper(GymLikeEnv):
     def _build_env(self, **kwargs) -> ManagerBasedRlEnv:
         env: ManagerBasedRlEnv = kwargs.pop("env")
         # Handle pixel-only observations
+
         # Handle rendering transforms
         return env
 
@@ -125,7 +127,7 @@ class MjlabWrapper(GymLikeEnv):
 
 
 class MjlabGymEnv(MjlabWrapper):
-    @classmethod
+    @_classproperty
     def available_envs(cls) -> list[str]:
         return list_tasks()
 
