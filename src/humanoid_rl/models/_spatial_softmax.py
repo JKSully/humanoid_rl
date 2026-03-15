@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 import torch
@@ -12,13 +13,22 @@ from torchrl.modules import ConvNet
 
 
 class SpatialSoftmax(nn.Module):
-    def __init__(self, height: int, width: int, temperature: float = 1.0):
+    def __init__(
+        self, height: int, width: int, temperature: float = 1.0, normalize: bool = True
+    ):
         super().__init__()
-        pos_x, pos_y = torch.meshgrid(
-            torch.linspace(-1.0, 1.0, height),
-            torch.linspace(-1.0, 1.0, width),
-            indexing="ij",
-        )
+        if normalize:
+            pos_x, pos_y = torch.meshgrid(
+                torch.linspace(-1.0, 1.0, height),
+                torch.linspace(-1.0, 1.0, width),
+                indexing="ij",
+            )
+        else:
+            pos_x, pos_y = torch.meshgrid(
+                torch.arange(0, height),
+                torch.arange(0, width),
+                indexing="ij",
+            )
         self.register_buffer("pos_x", pos_x.reshape(1, 1, -1))
         self.register_buffer("pos_y", pos_y.reshape(1, 1, -1))
         self.temperature = temperature
@@ -35,6 +45,9 @@ class SpatialSoftmax(nn.Module):
         expected_x = (weights * pos_x).sum(dim=-1)
         expected_y = (weights * pos_y).sum(dim=-1)
         return torch.stack([expected_x, expected_y], dim=-1).reshape(B, C * 2)
+
+
+SpatialSoftArgmax = partial(SpatialSoftmax, normalize=False)
 
 
 class SpatialSoftmaxConvNet(nn.Module):
