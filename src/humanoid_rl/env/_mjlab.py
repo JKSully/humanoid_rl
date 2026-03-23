@@ -140,7 +140,7 @@ class MjlabGymEnv(MjlabWrapper):
     ):
         cfg = load_env_cfg(task, play=True)
         device = kwargs.get("device", "cuda:0")
-        device: str = device.type if isinstance(device, torch.device) else device
+
         env = ManagerBasedRlEnv(cfg=cfg, device=device)
         self.task = task
         super().__init__(env=env, **kwargs)

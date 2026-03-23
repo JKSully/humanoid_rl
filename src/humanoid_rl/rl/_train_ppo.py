@@ -209,7 +209,7 @@ def train_ppo():
     )
     parser.add_argument("--num_envs", type=int, default=64)
     parser.add_argument("--total_steps", type=int, default=1_000_000)
-    parser.add_argument("--device", type=str, default=None)
+    parser.add_argument("--device", type=str, default="cuda")
     parser.add_argument(
         "--compile", action="store_true", help="torch.compile the physics step"
     )
