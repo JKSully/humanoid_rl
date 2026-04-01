@@ -233,7 +233,6 @@ def train_ppo():
 
     args = parser.parse_args()
 
-    torch.set_default_dtype(torch.float64)
     torch.manual_seed(args.seed)
 
     wandb_logger = WandbLogger(
