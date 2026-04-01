@@ -243,8 +243,9 @@ def train_ppo():
     )
 
     env_kwargs = {"device": args.device, "compile_step": args.compile}
+    env = MjlabGymEnv(args.env, num_envs=args.num_envs, **env_kwargs)
     env = TransformedEnv(
-        MjlabGymEnv(args.env, num_envs=args.num_envs, **env_kwargs),
+        env,
         Compose([RewardSum()]),
     )
     logger.info(f"Env: {args.env} | batch_size={env.batch_size} | device={env.device}")

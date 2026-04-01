@@ -42,7 +42,7 @@ class MjlabWrapper(GymLikeEnv):
         if device is None:
             device = torch.device("cuda:0")
         if env is not None:
-            kwargs["env"] = env
+            kwargs.setdefault("env", env)
         super().__init__(
             device=device,
             categorical_action_encoding=categorical_action_encoding,
@@ -139,9 +139,8 @@ class MjlabGymEnv(MjlabWrapper):
         **kwargs,
     ):
         cfg = load_env_cfg(task, play=True)
-        device = kwargs.get("device", "cuda:0")
 
-        env = ManagerBasedRlEnv(cfg=cfg, device=device)
+        env = ManagerBasedRlEnv(cfg=cfg, **kwargs)
         self.task = task
         super().__init__(env=env, **kwargs)
 
