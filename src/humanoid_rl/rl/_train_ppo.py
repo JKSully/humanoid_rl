@@ -11,7 +11,7 @@ from torchrl.data import (
     TensorDictReplayBuffer,
 )
 from torchrl.envs import TransformedEnv
-from torchrl.envs.transforms import Compose, RewardSum, Transform
+from torchrl.envs.transforms import Compose, RenameTransform, RewardSum, Transform
 from torchrl.envs.utils import ExplorationType, set_exploration_type
 from torchrl.modules import MLP, ProbabilisticActor, TanhNormal, ValueOperator
 from torchrl.objectives import ClipPPOLoss
@@ -245,7 +245,14 @@ def train_ppo():
     env = MjlabGymEnv(args.env, num_envs=args.num_envs, **env_kwargs)
     env = TransformedEnv(
         env,
-        Compose([RewardSum()]),
+        Compose(
+            [
+                RenameTransform(
+                    in_keys=["actor", "critic"], out_keys=["observation", "reward"]
+                ),
+                RewardSum(),
+            ]
+        ),
     )
     logger.info(f"Env: {args.env} | batch_size={env.batch_size} | device={env.device}")
 
@@ -259,7 +266,14 @@ def train_ppo():
         ] + eval_transforms
     eval_env = TransformedEnv(
         MjlabGymEnv(args.env, num_envs=args.num_envs, **env_kwargs),
-        Compose(eval_transforms),
+        Compose(
+            [
+                RenameTransform(
+                    in_keys=["actor", "critic"], out_keys=["observation", "reward"]
+                ),
+                *eval_transforms,
+            ]
+        ),
     )
 
     _train_ppo(env, args, logger, eval_env=eval_env)
