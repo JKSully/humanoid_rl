@@ -11,3 +11,6 @@ wheels/
 
 # Logs
 wandb/
+
+# IDE/editor files
+.zed/
