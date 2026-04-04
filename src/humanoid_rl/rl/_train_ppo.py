@@ -11,7 +11,7 @@ from torchrl.data import (
     TensorDictReplayBuffer,
 )
 from torchrl.envs import TransformedEnv
-from torchrl.envs.transforms import Compose, RenameTransform, RewardSum, Transform
+from torchrl.envs.transforms import Compose, RewardSum, Transform
 from torchrl.envs.utils import ExplorationType, set_exploration_type
 from torchrl.modules import MLP, ProbabilisticActor, TanhNormal, ValueOperator
 from torchrl.objectives import ClipPPOLoss
@@ -34,7 +34,7 @@ def _make_actor(obs_dim: int, act_dim: int, device: torch.device):
         ),
         AddStateIndependentNormalScale(act_dim, device=device),
     )
-    module = TensorDictModule(net, in_keys=["observation"], out_keys=["loc", "scale"])
+    module = TensorDictModule(net, in_keys=["actor"], out_keys=["loc", "scale"])
     return ProbabilisticActor(
         module=module,
         in_keys=["loc", "scale"],
@@ -53,7 +53,7 @@ def _make_critic(obs_dim: int, device):
         activation_class=nn.Tanh,
         device=device,
     )
-    return ValueOperator(net, in_keys=["observation"])
+    return ValueOperator(net, in_keys=["actor"])
 
 
 def _run_eval(eval_env, actor, total_frames, logger, max_steps=200):
@@ -89,7 +89,7 @@ def _run_eval(eval_env, actor, total_frames, logger, max_steps=200):
 
 def _train_ppo(env, args, logger, eval_env=None):
     """On-policy PPO training loop using TorchRL collector + replay buffer."""
-    obs_dim = env.observation_spec["observation"].shape[-1]
+    obs_dim = env.observation_spec["actor"].shape[-1]
     act_dim = env.action_spec.shape[-1]
     device = env.device
 
@@ -247,9 +247,7 @@ def train_ppo():
         env,
         Compose(
             [
-                RenameTransform(
-                    in_keys=["actor", "critic"], out_keys=["observation", "reward"]
-                ),
+                # RenameTransform(in_keys=["actor"], out_keys=["observation"]),
                 RewardSum(),
             ]
         ),
@@ -268,9 +266,7 @@ def train_ppo():
         MjlabGymEnv(args.env, num_envs=args.num_envs, **env_kwargs),
         Compose(
             [
-                RenameTransform(
-                    in_keys=["actor", "critic"], out_keys=["observation", "reward"]
-                ),
+                # RenameTransform(in_keys=["actor"], out_keys=["observation"]),
                 *eval_transforms,
             ]
         ),
