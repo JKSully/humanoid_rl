@@ -5,7 +5,7 @@ from mjlab.envs import ManagerBasedRlEnv
 from mjlab.envs.types import VecEnvObs, VecEnvStepReturn
 from mjlab.tasks.registry import list_tasks, load_env_cfg
 from torch import Size
-from torchrl.data.tensor_specs import Composite, Unbounded
+from torchrl.data.tensor_specs import Bounded, Composite, Unbounded
 from torchrl.envs.libs.gym import GymLikeEnv
 from torchrl.envs.utils import _classproperty
 
@@ -87,14 +87,55 @@ class MjlabWrapper(GymLikeEnv):
     def _init_env(self) -> int | None:
         return self.seed
 
+    def _add_batch_size_to_spec(self, spec):
+        """Add batch size dimensions to a spec."""
+        if isinstance(spec, Composite):
+            # For composite specs, recursively add batch size to each sub-spec
+            updated_specs = {}
+            for key, sub_spec in spec.items():
+                updated_specs[key] = self._add_batch_size_to_spec(sub_spec)
+            return Composite(
+                updated_specs,
+                shape=Size([*self.batch_size]),
+                device=spec.device,
+            )
+        elif isinstance(spec, Bounded):
+            # For bounded specs, expand the bounds and shape
+            new_shape = Size([*self.batch_size, *spec.shape])
+            # Expand low and high to match new shape if needed
+            low = spec.low
+            high = spec.high
+            # If low/high have shape equal to original spec shape, expand them
+            if low.shape == spec.shape:
+                low = low.expand(new_shape)
+            if high.shape == spec.shape:
+                high = high.expand(new_shape)
+            return Bounded(
+                low=low,
+                high=high,
+                shape=new_shape,
+                dtype=spec.dtype,
+                device=spec.device,
+            )
+        else:
+            # For other tensor specs (Unbounded), reconstruct with new shape
+            new_shape = Size([*self.batch_size, *spec.shape])
+            return Unbounded(
+                shape=new_shape,
+                dtype=spec.dtype,
+                device=spec.device,
+            )
+
     def _make_specs(self, env: ManagerBasedRlEnv):
-        self.observation_spec = _mjlab_space_to_torchrl_spec_transform(
+        obs_spec = _mjlab_space_to_torchrl_spec_transform(
             env.observation_space, device=self.device
         )
+        self.observation_spec = self._add_batch_size_to_spec(obs_spec)
 
-        self.action_spec = _mjlab_space_to_torchrl_spec_transform(
+        act_spec = _mjlab_space_to_torchrl_spec_transform(
             env.action_space, device=self.device
         )
+        self.action_spec = self._add_batch_size_to_spec(act_spec)
 
         done_spec = Unbounded(
             shape=Size((*self.batch_size, 1)), dtype=torch.bool, device=self.device
