@@ -1,0 +1,2 @@
+from ._spatial_softmax import SpatialSoftmax as SpatialSoftmax
+from ._spatial_softmax import SpatialSoftmaxConvNet as SpatialSoftmaxConvNet
