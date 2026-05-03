@@ -20,7 +20,7 @@ from torchrl.record import PixelRenderTransform, VideoRecorder
 from torchrl.record.loggers.wandb import WandbLogger
 
 from humanoid_rl.env import MjlabGymEnv
-from humanoid_rl.utils import logger
+from humanoid_rl.utils import logger as hlogger
 
 
 def _make_actor(obs_dim: int, act_dim: int, device: torch.device):
@@ -56,7 +56,7 @@ def _make_critic(obs_dim: int, device):
     return ValueOperator(net, in_keys=["actor"])
 
 
-def _run_eval(eval_env, actor, total_frames, logger, max_steps=200):
+def _run_eval(eval_env, actor, total_frames, logger: WandbLogger, max_steps=200):
     """Run one eval episode, log reward and dump video (if recording)."""
     with torch.no_grad(), set_exploration_type(ExplorationType.DETERMINISTIC):
         rollout = eval_env.rollout(
@@ -79,7 +79,7 @@ def _run_eval(eval_env, actor, total_frames, logger, max_steps=200):
             t.obs = []
             t.count = 0
     logger.experiment.log(log_dict)
-    logger.info(f"  [EVAL] frames={total_frames} episode_reward={ep_reward:.2f}")
+    hlogger.info(f"  [EVAL] frames={total_frames} episode_reward={ep_reward:.2f}")
 
 
 # ------------------------------------------------------------------
@@ -87,7 +87,7 @@ def _run_eval(eval_env, actor, total_frames, logger, max_steps=200):
 # ------------------------------------------------------------------
 
 
-def _train_ppo(env, args, logger, eval_env=None):
+def _train_ppo(env, args, logger: WandbLogger, eval_env=None):
     """On-policy PPO training loop using TorchRL collector + replay buffer."""
     obs_dim = env.observation_spec["actor"].shape[-1]
     act_dim = env.action_spec.shape[-1]
@@ -111,6 +111,7 @@ def _train_ppo(env, args, logger, eval_env=None):
         gamma=0.99,
         lmbda=0.95,
         value_network=critic,
+        device=device,
     )
 
     optimizer = torch.optim.Adam(loss_module.parameters(), lr=3e-4)
@@ -132,8 +133,8 @@ def _train_ppo(env, args, logger, eval_env=None):
     )
 
     num_batches = len(collector)
-    logger.info(f"PPO | obs_dim={obs_dim} act_dim={act_dim} device={device}")
-    logger.info(
+    hlogger.info(f"PPO | obs_dim={obs_dim} act_dim={act_dim} device={device}")
+    hlogger.info(
         f"  frames_per_batch={frames_per_batch} num_batches={num_batches}mini_batch_size={mini_batch_size}"
     )
 
@@ -148,6 +149,7 @@ def _train_ppo(env, args, logger, eval_env=None):
                 advantage_module(batch)
             data_buffer.extend(batch.reshape(-1))
             for mb in data_buffer:
+                mb = mb.to(device)
                 loss_vals = loss_module(mb)
                 loss = (
                     loss_vals["loss_objective"]
@@ -183,7 +185,7 @@ def _train_ppo(env, args, logger, eval_env=None):
             _run_eval(eval_env, actor, total_frames, logger, max_steps=args.eval_steps)
 
         if (batch_idx + 1) % args.log_interval == 0 or batch_idx == 0:
-            logger.info(
+            hlogger.info(
                 f"  batch {batch_idx + 1}/{num_batches} | "
                 f"frames={total_frames} | "
                 f"fps={fps:.0f} | "
@@ -191,7 +193,7 @@ def _train_ppo(env, args, logger, eval_env=None):
             )
 
     collector.shutdown()
-    logger.info(f"PPO training done. {total_frames} total frames.")
+    hlogger.info(f"PPO training done. {total_frames} total frames.")
 
 
 # ------------------------------------------------------------------
@@ -252,7 +254,7 @@ def train_ppo():
             ]
         ),
     )
-    logger.info(f"Env: {args.env} | batch_size={env.batch_size} | device={env.device}")
+    hlogger.info(f"Env: {args.env} | batch_size={env.batch_size} | device={env.device}")
 
     eval_transforms: list[Transform] = [RewardSum()]
     if args.record_video:
@@ -272,4 +274,4 @@ def train_ppo():
         ),
     )
 
-    _train_ppo(env, args, logger, eval_env=eval_env)
+    _train_ppo(env, args, wandb_logger, eval_env=eval_env)
