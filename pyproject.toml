@@ -37,3 +37,10 @@ dev = [
 
 [tool.uv]
 extra-index-url = ["https://github.com/mujocolab/mjlab/tree/main"]
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = ["-v", "--tb=short"]
