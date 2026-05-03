@@ -202,7 +202,7 @@ def _train_ppo(env, args, logger: WandbLogger, eval_env=None):
 
 
 def train_ppo():
-    parser = argparse.ArgumentParser(description="Train PPO on mujoco-torch zoo envs")
+    parser = argparse.ArgumentParser(description="Train PPO on mjlab envs")
     parser.add_argument(
         "--env",
         choices=MjlabGymEnv.available_envs,
@@ -222,7 +222,7 @@ def train_ppo():
     parser.add_argument("--ppo_epochs", type=int, default=4)
     parser.add_argument("--num_minibatches", type=int, default=4)
 
-    parser.add_argument("--wandb_project", type=str, default="mujoco-torch-zoo")
+    parser.add_argument("--wandb_project", type=str, default="majlab-torchrl")
     parser.add_argument(
         "--record_video", action="store_true", help="Record eval videos to wandb"
     )
