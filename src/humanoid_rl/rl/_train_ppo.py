@@ -104,8 +104,8 @@ def _train_ppo(env, args, logger: WandbLogger, eval_env=None):
         entropy_coeff=0.01,
         critic_coeff=0.5,
         normalize_advantage=True,
+        device=device,
     )
-    loss_module.to(device)
 
     advantage_module = GAE(
         gamma=0.99,
