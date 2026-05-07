@@ -84,6 +84,28 @@ class MjlabWrapper(GymLikeEnv):
                 )
             )
 
+    def _reset(self, tensordict=None, **kwargs):
+        """Handle full and partial resets.
+
+        ``ManagerBasedRlEnv`` runs with ``auto_reset=True``: when an episode
+        ends, the environment resets itself *inside* ``step()`` and returns
+        post-reset observations immediately.  TorchRL's collector therefore
+        calls a *partial* reset (``select_reset_only=True``) for the done
+        environments even though their observations are already refreshed.
+
+        For partial resets we skip the explicit ``env.reset()`` call and
+        return the current tensordict unchanged — the observations are already
+        correct.  Full resets (no mask, or all-True mask) are forwarded to
+        ``GymLikeEnv._reset`` as normal.
+        """
+        if tensordict is not None:
+            reset_mask = tensordict.get("_reset", None)
+            if reset_mask is not None and not reset_mask.all():
+                # Partial reset — already handled inside mjlab's step().
+                # Strip the _reset key and return as-is.
+                return tensordict.exclude("_reset")
+        return super()._reset(tensordict, **kwargs)
+
     def _init_env(self) -> int | None:
         return self.seed
 
@@ -157,9 +179,14 @@ class MjlabGymEnv(MjlabWrapper):
         task: str,
         *,
         num_envs: int,
+        nconmax: int | None = None,
         **kwargs,
     ):
         cfg = load_env_cfg(task, play=True)
+        cfg.scene.num_envs = num_envs
+
+        if nconmax is not None:
+            cfg.sim.nconmax = nconmax
 
         env = ManagerBasedRlEnv(cfg=cfg, **kwargs)
         self.task = task

@@ -3,6 +3,7 @@ import time
 
 import torch
 import torch.nn as nn
+from mjlab.viewer import NativeMujocoViewer, ViserPlayViewer
 from tensordict.nn import AddStateIndependentNormalScale, TensorDictModule
 from torchrl.collectors import Collector
 from torchrl.data import (
@@ -19,7 +20,7 @@ from torchrl.objectives.value import GAE
 from torchrl.record import PixelRenderTransform, VideoRecorder
 from torchrl.record.loggers.wandb import WandbLogger
 
-from humanoid_rl.env import MjlabGymEnv
+from humanoid_rl.env import MjlabGymEnv, MjlabViewerTransform
 from humanoid_rl.utils import logger as hlogger
 
 
@@ -232,6 +233,25 @@ def train_ppo():
     parser.add_argument(
         "--eval_steps", type=int, default=500, help="Max steps per eval episode"
     )
+    parser.add_argument(
+        "--viewer",
+        choices=["viser", "native"],
+        default=None,
+        help=(
+            "Attach a live viewer to the training env. "
+            "'viser' opens a browser-based viewer (ViserPlayViewer); "
+            "'native' opens a MuJoCo desktop window (NativeMujocoViewer)."
+        ),
+    )
+    parser.add_argument(
+        "--nconmax",
+        type=int,
+        default=None,
+        help=(
+            "Override cfg.sim.nconmax (max contacts per world). "
+            "Set this when MuJoCo reports 'broadphase overflow'."
+        ),
+    )
 
     args = parser.parse_args()
 
@@ -244,17 +264,20 @@ def train_ppo():
     )
 
     env_kwargs = {"device": args.device, "compile_step": args.compile}
+    if args.nconmax is not None:
+        env_kwargs["nconmax"] = args.nconmax
     env = MjlabGymEnv(args.env, num_envs=args.num_envs, **env_kwargs)
-    env = TransformedEnv(
-        env,
-        Compose(
-            [
-                # RenameTransform(in_keys=["actor"], out_keys=["observation"]),
-                RewardSum(),
-            ]
-        ),
+
+    _viewer_classes = {"viser": ViserPlayViewer, "native": NativeMujocoViewer}
+    train_transforms: list[Transform] = [RewardSum()]
+    if args.viewer is not None:
+        train_transforms.append(MjlabViewerTransform(_viewer_classes[args.viewer]))
+
+    env = TransformedEnv(env, Compose(train_transforms))
+    hlogger.info(
+        f"Env: {args.env} | batch_size={env.batch_size} | device={env.device}"
+        + (f" | viewer={args.viewer}" if args.viewer else "")
     )
-    hlogger.info(f"Env: {args.env} | batch_size={env.batch_size} | device={env.device}")
 
     eval_transforms: list[Transform] = [RewardSum()]
     if args.record_video:
