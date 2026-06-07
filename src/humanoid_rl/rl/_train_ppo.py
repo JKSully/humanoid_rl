@@ -533,7 +533,7 @@ def train_ppo():
         default="Mjlab-Cartpole-Balance",
         choices=list(MjlabGymEnv.available_envs),
     )
-    p.add_argument("--num_envs", type=int, default=256)
+    p.add_argument("--num_envs", type=int, default=1024)
     p.add_argument("--frame_skip", type=int, default=5)
     p.add_argument("--viewer", type=str, choices=["viser", "native"], default=None)
 
@@ -561,7 +561,7 @@ def train_ppo():
     # Logging
     p.add_argument("--log_interval", type=int, default=5)
     p.add_argument("--eval_interval", type=int, default=20)
-    p.add_argument("--wandb_project", type=str, default="mujoco-torch-zoo")
+    p.add_argument("--wandb_project", type=str, default="mjlab-torchrl")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument(
         "--device", type=str, default=None, help="Env/collection device (default: cuda)"
